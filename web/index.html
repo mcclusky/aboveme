@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Flyover — Overhead Aircraft Sky Monitor</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <a href="#flyover-main" class="skip-link visually-hidden">Skip to aircraft monitor</a>
@@ -249,9 +249,32 @@
         <div class="field-row">
           <label for="provider-select">Primary ADS-B Feed</label>
           <select id="provider-select" name="primaryProvider">
-            <option value="adsb.fi">adsb.fi OpenData (recommended)</option>
-            <option value="adsb.lol">adsb.lol</option>
+            <option value="adsb.fi">adsb.fi OpenData (local proxy)</option>
+            <option value="adsb.lol">adsb.lol (local proxy)</option>
+            <option value="airplanes.live">airplanes.live (CORS + API key)</option>
           </select>
+        </div>
+
+        <div class="field-stack">
+          <label for="proxy-url-input">Custom ADS-B Proxy URL (optional, for static hosting)</label>
+          <input
+            id="proxy-url-input"
+            name="customProxyUrl"
+            type="url"
+            placeholder="https://your-worker.workers.dev/api/adsb"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="field-stack">
+          <label for="api-key-input">airplanes.live API Key (optional, stored locally)</label>
+          <input
+            id="api-key-input"
+            name="airplanesLiveKey"
+            type="password"
+            placeholder="Optional X-API-Key"
+            autocomplete="off"
+          >
         </div>
       </fieldset>
 
@@ -302,6 +325,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

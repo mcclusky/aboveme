@@ -138,6 +138,8 @@ const DEFAULT_CONFIG = {
   cardDensity: 'standard',     // minimal | standard | detailed
   units: 'imperial',           // imperial | metric
   primaryProvider: 'adsb.fi',
+  customProxyUrl: '',
+  airplanesLiveKey: '',
   skyTheme: 'dusk',            // auto | day | dusk | night
   mode: 'live',                // live | demo
 };
@@ -233,6 +235,7 @@ class FlyoverWebApp {
     this.pollTimer = null;
     this.pollAbort = null;
     this.routeCache = new Map();
+    this.hasLocalProxy = false;
 
     // Browser geolocation state: 'idle' | 'locating' | 'ready' | 'error'
     this.locationState = this.hasValidCoordinates() ? 'ready' : 'idle';
@@ -319,7 +322,7 @@ class FlyoverWebApp {
     this._populateSettingsForm();
     this._syncToolbarStates();
 
-    await this._loadSharedDatasets();
+    await Promise.all([this._detectLocalProxy(), this._loadSharedDatasets()]);
     this.sky.start();
 
     // Always try to acquire current browser location automatically unless manually overridden
@@ -330,11 +333,23 @@ class FlyoverWebApp {
     await this._activateCurrentMode();
   }
 
+  async _detectLocalProxy() {
+    try {
+      const resp = await fetch('./api/health', { cache: 'no-store' });
+      if (resp.ok) {
+        const data = await resp.json();
+        this.hasLocalProxy = Boolean(data?.ok);
+      }
+    } catch {
+      this.hasLocalProxy = false;
+    }
+  }
+
   async _loadSharedDatasets() {
     try {
       const [typesResp, airlinesResp] = await Promise.all([
-        fetch('/shared/icao_types.json'),
-        fetch('/shared/airlines.json'),
+        fetch('./shared/icao_types.json'),
+        fetch('./shared/airlines.json'),
       ]);
       const typesJson = await typesResp.json();
       const airlinesJson = await airlinesResp.json();
@@ -598,6 +613,8 @@ class FlyoverWebApp {
         windowMode: String(fd.get('windowMode') || 'desktopPinned'),
         units: String(fd.get('units') || 'imperial'),
         primaryProvider: String(fd.get('primaryProvider') || 'adsb.fi'),
+        customProxyUrl: String(fd.get('customProxyUrl') || '').trim(),
+        airplanesLiveKey: String(fd.get('airplanesLiveKey') || '').trim(),
         latitude: nextLat,
         longitude: nextLon,
         elevationFeet: nextElev,
@@ -696,6 +713,8 @@ class FlyoverWebApp {
     form.elements.windowMode.value = this.config.windowMode;
     form.elements.units.value = this.config.units;
     form.elements.primaryProvider.value = this.config.primaryProvider;
+    form.elements.customProxyUrl.value = this.config.customProxyUrl || '';
+    form.elements.airplanesLiveKey.value = this.config.airplanesLiveKey || '';
     form.elements.latitude.value = this.hasValidCoordinates() ? this.config.latitude.toFixed(4) : '';
     form.elements.longitude.value = this.hasValidCoordinates() ? this.config.longitude.toFixed(4) : '';
     form.elements.elevationFeet.value = String(this.config.elevationFeet);
@@ -824,14 +843,32 @@ class FlyoverWebApp {
   }
 
   async _reverseGeocode(lat, lon) {
+    const qLat = Number(lat).toFixed(2);
+    const qLon = Number(lon).toFixed(2);
     try {
-      const resp = await fetch(`/api/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
-      const data = await resp.json();
-      if (resp.ok && data.label) return data.label;
+      if (this.hasLocalProxy) {
+        const resp = await fetch(`./api/reverse-geocode?lat=${encodeURIComponent(qLat)}&lon=${encodeURIComponent(qLon)}`);
+        const data = await resp.json();
+        if (resp.ok && data.label) return data.label;
+      } else {
+        const resp = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(qLat)}&lon=${encodeURIComponent(qLon)}&format=json&zoom=10`,
+          { headers: { Accept: 'application/json' } },
+        );
+        const data = await resp.json();
+        const addr = data?.address || {};
+        const city =
+          addr.city || addr.town || addr.village || addr.hamlet || addr.municipality || addr.county;
+        const iso = addr['ISO3166-2-lvl4'] || '';
+        const stateAbbr = iso.includes('-') ? iso.split('-')[1] : addr.state || '';
+        const parts = [city, stateAbbr].filter(Boolean);
+        if (parts.length > 0) return parts.join(', ');
+        if (addr.country) return addr.country;
+      }
     } catch {
       // Fallback to rounded coords
     }
-    return `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+    return `${qLat}, ${qLon}`;
   }
 
   async _reverseGeocodeAndLabel(lat, lon) {
@@ -860,11 +897,33 @@ class FlyoverWebApp {
     this.el.geocodeResults.hidden = true;
 
     try {
-      const resp = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
-      const data = await resp.json();
-      if (!resp.ok || data.error) throw new Error(data.error || 'Search failed');
-
-      const results = data.results || [];
+      let results = [];
+      if (this.hasLocalProxy) {
+        const resp = await fetch(`./api/geocode?q=${encodeURIComponent(query)}`);
+        const data = await resp.json();
+        if (!resp.ok || data.error) throw new Error(data.error || 'Search failed');
+        results = data.results || [];
+      } else {
+        const resp = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5&addressdetails=1`,
+          { headers: { Accept: 'application/json' } },
+        );
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const rawItems = await resp.json();
+        results = (rawItems || []).map((item) => {
+          const addr = item.address || {};
+          const city =
+            addr.city || addr.town || addr.village || addr.hamlet || addr.municipality || addr.county;
+          const shortParts = [city, addr.state].filter(Boolean);
+          if (shortParts.length === 0 && addr.country) shortParts.push(addr.country);
+          return {
+            label: shortParts.join(', ') || item.display_name || query,
+            displayName: item.display_name || query,
+            latitude: Number(Number(item.lat).toFixed(4)),
+            longitude: Number(Number(item.lon).toFixed(4)),
+          };
+        });
+      }
       if (results.length === 0) {
         this.el.locationStatus.textContent = `No locations found for "${query}". Try a city and state/country, or enter coordinates directly.`;
         return;
@@ -1008,15 +1067,50 @@ class FlyoverWebApp {
         provider: this.config.primaryProvider,
         round: '2',
       });
-      const resp = await fetch(`/api/adsb?${qs.toString()}`, { signal: this.pollAbort.signal });
-      const data = await resp.json();
-      if (!resp.ok || data.error) {
-        throw new Error(data.error || `HTTP ${resp.status}`);
+
+      let payload;
+      let usedProvider = this.config.primaryProvider;
+
+      if (this.hasLocalProxy) {
+        const resp = await fetch(`./api/adsb?${qs.toString()}`, { signal: this.pollAbort.signal });
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        payload = data.payload;
+        usedProvider = data.provider || this.config.primaryProvider;
+      } else if (this.config.customProxyUrl) {
+        const sep = this.config.customProxyUrl.includes('?') ? '&' : '?';
+        const resp = await fetch(`${this.config.customProxyUrl}${sep}${qs.toString()}`, {
+          signal: this.pollAbort.signal,
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        payload = data.payload || data;
+        usedProvider = data.provider || 'custom proxy';
+      } else if (this.config.airplanesLiveKey) {
+        const qLat = Number(this.config.latitude).toFixed(2);
+        const qLon = Number(this.config.longitude).toFixed(2);
+        const queryNM = Math.max(1, Math.ceil((this.config.radiusKm + 1.5) / 1.852));
+        const resp = await fetch(
+          `https://api.airplanes.live/v2/point/${qLat}/${qLon}/${queryNM}`,
+          {
+            signal: this.pollAbort.signal,
+            headers: { 'X-API-Key': this.config.airplanesLiveKey },
+          },
+        );
+        if (!resp.ok) throw new Error(`airplanes.live HTTP ${resp.status}`);
+        payload = await resp.json();
+        usedProvider = 'airplanes.live';
+      } else {
+        throw new Error('Static hosting: free ADS-B feeds block direct browser CORS — click Watch Demo, run web/server.py locally, or add a proxy URL / airplanes.live key in Settings');
       }
 
-      this.activeProvider = data.provider || this.config.primaryProvider;
+      this.activeProvider = usedProvider;
       this.engine.config = { ...this.engine.config, ...this._engineConfig() };
-      const { active } = this.engine.evaluate(data.payload, true);
+      const { active } = this.engine.evaluate(payload, true);
       this.overheadAircraft = active;
       this.statusError = null;
 
@@ -1065,9 +1159,21 @@ class FlyoverWebApp {
     await Promise.all(
       candidates.slice(0, 4).map(async (ac) => {
         try {
-          const resp = await fetch(`/api/route?callsign=${encodeURIComponent(ac.callsign)}`);
-          const data = await resp.json();
-          const route = data.route || null;
+          let route = null;
+          if (this.hasLocalProxy) {
+            const resp = await fetch(`./api/route?callsign=${encodeURIComponent(ac.callsign)}`);
+            const data = await resp.json();
+            route = data.route || null;
+          } else {
+            const resp = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(ac.callsign)}`);
+            if (resp.ok) {
+              const data = await resp.json();
+              const fr = data?.response?.flightroute;
+              const orig = fr?.origin?.iata_code || fr?.origin?.icao_code;
+              const dest = fr?.destination?.iata_code || fr?.destination?.icao_code;
+              if (orig && dest) route = `${orig} → ${dest}`;
+            }
+          }
           this.routeCache.set(ac.callsign, route);
           ac.route = route;
         } catch {
