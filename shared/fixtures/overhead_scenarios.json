@@ -1,0 +1,204 @@
+{
+  "_meta": {
+    "description": "Cross-platform test fixtures based on real adsb.fi v3 and adsb.lol v2 payloads for verifying identical filtering, resolution, and audibility ranking across Python, Swift (macOS), and Kotlin (Android).",
+    "observer": {
+      "latitude": 37.77,
+      "longitude": -122.42,
+      "elevationFeet": 50
+    },
+    "defaultConfig": {
+      "radiusKm": 3.0,
+      "maxAltitudeFeet": 15000,
+      "excludeGroundTraffic": true,
+      "maxSeenPosSeconds": 30.0
+    }
+  },
+  "payload": {
+    "now": 1766788800000,
+    "ac": [
+      {
+        "hex": "a10001",
+        "type": "adsb_icao",
+        "flight": "N135RM  ",
+        "r": "N135RM",
+        "t": "EC35",
+        "desc": "AIRBUS HELICOPTERS EC-135",
+        "ownOp": "REACH AIR MEDICAL SERVICES LLC",
+        "alt_baro": 1150,
+        "alt_geom": 1200,
+        "gs": 112.4,
+        "track": 135.0,
+        "geom_rate": -192,
+        "squawk": "1200",
+        "category": "A7",
+        "lat": 37.7745,
+        "lon": -122.4250,
+        "seen_pos": 1.2,
+        "seen": 0.8
+      },
+      {
+        "hex": "a10002",
+        "type": "adsb_icao",
+        "flight": "ASA412  ",
+        "r": "N912AK",
+        "t": "B39M",
+        "desc": "BOEING 737 MAX 9",
+        "ownOp": "ALASKA AIRLINES INC",
+        "alt_baro": 4800,
+        "alt_geom": 4925,
+        "gs": 248.0,
+        "track": 340.0,
+        "baro_rate": 1600,
+        "squawk": "3421",
+        "category": "A3",
+        "lat": 37.7560,
+        "lon": -122.4120,
+        "seen_pos": 0.4,
+        "seen": 0.2
+      },
+      {
+        "hex": "a10003",
+        "type": "adsb_icao",
+        "flight": "N909RV  ",
+        "r": "N909RV",
+        "t": "RV9",
+        "desc": "VAN'S RV-9A",
+        "ownOp": "PRIVATE OWNER",
+        "alt_baro": 2600,
+        "gs": 134.0,
+        "track": 90.0,
+        "baro_rate": 0,
+        "squawk": "1200",
+        "category": "A1",
+        "lat": 37.7700,
+        "lon": -122.4450,
+        "seen_pos": 2.1,
+        "seen": 1.5
+      },
+      {
+        "hex": "a10004",
+        "type": "adsb_icao",
+        "flight": "DAL89   ",
+        "r": "N531DN",
+        "t": "A359",
+        "desc": "AIRBUS A-350-900",
+        "ownOp": "DELTA AIR LINES INC",
+        "alt_baro": 36000,
+        "gs": 482.0,
+        "track": 280.0,
+        "baro_rate": 0,
+        "category": "A5",
+        "lat": 37.7720,
+        "lon": -122.4180,
+        "seen_pos": 0.5,
+        "seen": 0.3
+      },
+      {
+        "hex": "a10005",
+        "type": "adsb_icao",
+        "flight": "N26778  ",
+        "r": "N26778",
+        "t": "C172",
+        "desc": "CESSNA 172 Skyhawk",
+        "alt_baro": "ground",
+        "alt_geom": 50,
+        "gs": 12.0,
+        "track": 45.0,
+        "category": "A1",
+        "lat": 37.7710,
+        "lon": -122.4190,
+        "seen_pos": 1.0,
+        "seen": 0.5
+      },
+      {
+        "hex": "a10006",
+        "type": "adsb_icao",
+        "flight": "N440ST  ",
+        "r": "N440ST",
+        "t": "R44",
+        "alt_baro": 950,
+        "gs": 88.0,
+        "track": 210.0,
+        "category": "A7",
+        "lat": 37.7750,
+        "lon": -122.4150,
+        "seen_pos": 48.2,
+        "seen": 45.0
+      },
+      {
+        "hex": "a10007",
+        "type": "adsb_icao",
+        "flight": "UAL777  ",
+        "r": "N777UA",
+        "t": "B77W",
+        "alt_baro": 5200,
+        "gs": 265.0,
+        "track": 180.0,
+        "category": "A5",
+        "lat": 37.8105,
+        "lon": -122.4200,
+        "seen_pos": 0.9,
+        "seen": 0.6
+      },
+      {
+        "hex": "ae0008",
+        "type": "adsb_icao",
+        "flight": "RCH60   ",
+        "t": "H60",
+        "dbFlags": 1,
+        "alt_baro": 1400,
+        "gs": 125.0,
+        "track": 180.0,
+        "geom_rate": 64,
+        "category": "A7",
+        "lat": 37.7920,
+        "lon": -122.4200,
+        "seen_pos": 3.4,
+        "seen": 2.0
+      },
+      {
+        "hex": "a10009",
+        "type": "adsb_icao",
+        "flight": "N838BP  ",
+        "r": "N838BP",
+        "t": "R44",
+        "alt_baro": 1800,
+        "gs": 96.0,
+        "track": 270.0,
+        "baro_rate": -64,
+        "category": "A7",
+        "lat": 37.7700,
+        "lon": -122.4020,
+        "seen_pos": 1.8,
+        "seen": 1.0
+      }
+    ]
+  },
+  "expected": {
+    "includedHexOrder": [
+      "a10001",
+      "a10009",
+      "ae0008",
+      "a10003",
+      "a10002"
+    ],
+    "excludedHexes": {
+      "a10004": "above_max_altitude",
+      "a10005": "on_ground",
+      "a10006": "stale_position",
+      "a10007": "outside_radius"
+    },
+    "expectedTitles": {
+      "a10001": "Airbus H135 Helicopter",
+      "a10009": "Robinson R44 Helicopter",
+      "ae0008": "Sikorsky UH-60 / MH-60 Black Hawk Helicopter",
+      "a10002": "Boeing 737 MAX 9",
+      "a10003": "Van's RV-9A"
+    },
+    "expectedOperators": {
+      "a10001": "REACH Air Medical Services",
+      "a10002": "Alaska Airlines",
+      "ae0008": "US Air Force Air Mobility Command"
+    }
+  }
+}
